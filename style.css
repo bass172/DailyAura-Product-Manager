@@ -119,3 +119,18 @@
 .variant-oos-label{color:#b84e4e;font-size:11px;font-weight:700;}
 .variant-edit:has(.variant-stock-toggle){padding-bottom:5px;}
 @media(max-width:520px){.variant-stock-toggle{grid-column:1/-1}}
+
+/* Approved Batch 1: Product Manager mobile refinement */
+@media(max-width:650px){
+ .topbar{height:60px;padding:0 12px;gap:8px}.topbar .brand{gap:8px}.topbar .brand-mark{width:34px;height:34px;border-radius:11px;font-size:12px}.topbar .brand strong{font-size:15px}.topbar .brand small{font-size:10px}
+ .top-actions{gap:6px}.top-actions .local-pill{display:none}.top-actions .button{padding:7px 9px;font-size:11px}.top-actions .icon-button{padding:6px}
+ .main-content{padding:18px 12px calc(104px + env(safe-area-inset-bottom))}.page-heading{align-items:flex-start;gap:9px;margin-bottom:17px}.page-heading h1{font-size:22px}.page-heading p{font-size:12px;line-height:1.4}
+ .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{min-width:0;padding:12px;border-radius:14px}.metric strong{font-size:24px}.metric span{font-size:11px;line-height:1.3}.metric small{font-size:10px}.metric:last-child{grid-column:auto}
+ .shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shortcut{min-height:58px;padding:11px;gap:8px;font-size:11px;border-radius:12px}.shortcut svg{flex-shrink:0;width:18px;height:18px}.shortcut span{min-width:0;line-height:1.3}
+ .searchbox{height:46px;margin-bottom:15px}.searchbox input{font-size:16px}.list-toolbar{gap:8px;align-items:flex-start;flex-wrap:wrap}.status-filters{padding-bottom:3px}.product-row{padding:10px;gap:8px}.product-thumb{width:40px;height:40px}.product-info strong{font-size:12px}.product-info small{font-size:9px}.price-line{gap:6px}.price-line b{font-size:12px}.status{font-size:9px;padding:4px 6px}
+ .category-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.category-tile{min-width:0;padding:11px 7px;min-height:116px}.category-emoji{width:48px;height:48px;font-size:24px}.category-tile strong{font-size:11px;line-height:1.25}
+ .bottom-nav{height:70px;padding:4px 3px calc(4px + env(safe-area-inset-bottom));}.nav-item{min-width:0;font-size:9px;gap:3px}.nav-item svg{width:19px;height:19px}.add-circle{width:43px;height:43px}.nav-add{transform:translateY(-2px)}
+ .modal{padding:10px 9px calc(10px + env(safe-area-inset-bottom));align-items:flex-end}.modal>div{width:100%;max-width:100%;max-height:calc(100dvh - 20px);overflow:auto;border-radius:18px}.modal-header{gap:8px}.modal-header h2{font-size:18px}.modal-actions{gap:8px}.modal-actions .button{min-height:43px}.inline-add{gap:7px}.inline-add input{min-width:0;font-size:16px}.inline-add .button{min-height:42px}.form-grid{gap:10px}.form-grid input,.form-grid select{font-size:16px;min-height:43px}.variant-edit input{min-width:0;font-size:16px;min-height:40px}.manager-card{padding:11px}.manager-title{gap:7px}.manager-title strong{font-size:12px;overflow-wrap:anywhere}
+ .settings-tabs{overflow-x:auto;white-space:nowrap}.settings-tabs button{min-height:40px}.cloud-metrics{gap:8px}.cloud-metrics>div{padding:10px}.cloud-metrics strong{font-size:19px}.csv-preview-table{max-height:38dvh}.pricing-row{flex-wrap:wrap}.bulk-action-bar{gap:8px;padding:10px}.product-icon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:380px){.metric{padding:10px}.metric strong{font-size:22px}.shortcut{padding:9px;font-size:10px}.product-row{gap:6px}.status{font-size:8px}}
