@@ -112,3 +112,10 @@
 
 /* CSV import preview */
 .csv-preview-modal{width:min(800px,100%)}.csv-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}.csv-stats>div{background:#f4faf7;border:1px solid #e2f0e9;border-radius:12px;padding:12px}.csv-stats small{display:block;font-size:10px;color:#799087}.csv-stats strong{display:block;font-size:22px;color:#227f69;margin-top:4px}.csv-mode-tabs{display:flex;gap:8px;margin:10px 0}.csv-mode-tabs button{border:1px solid #dce8e3;background:#f8fbfa;color:#55736a;border-radius:10px;padding:9px 12px;font-size:12px}.csv-mode-tabs button.active{border-color:#7dc5ae;background:#e8f7f0;color:#177b65;font-weight:700}.csv-preview-table{max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:12px}.csv-preview-row{display:grid;grid-template-columns:70px 1.1fr 1.3fr;gap:10px;padding:10px;border-bottom:1px solid #edf2f0;font-size:11px;align-items:center}.csv-preview-row:last-child{border-bottom:0}.csv-preview-row.invalid{background:#fff3f3;color:#a64b4b}.csv-preview-row.duplicate{background:#fff9eb;color:#a17930}.csv-preview-row.update{background:#f0f6ff;color:#4c72a3}.csv-preview-row.add{background:#f5fbf7;color:#41785f}@media(max-width:520px){.csv-stats{grid-template-columns:1fr 1fr}.csv-preview-row{grid-template-columns:52px 1fr}.csv-preview-row span:last-child{grid-column:2}.csv-mode-tabs button{flex:1}}
+
+/* Variant-level stock controls */
+.variant-stock-toggle{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:11px;color:#9a4e4e;background:#fff6f5;border:1px solid #f2dada;border-radius:8px;padding:7px 9px;width:max-content;max-width:100%;}
+.variant-stock-toggle input{accent-color:#b84e4e;width:15px;height:15px;margin:0;}
+.variant-oos-label{color:#b84e4e;font-size:11px;font-weight:700;}
+.variant-edit:has(.variant-stock-toggle){padding-bottom:5px;}
+@media(max-width:520px){.variant-stock-toggle{grid-column:1/-1}}
