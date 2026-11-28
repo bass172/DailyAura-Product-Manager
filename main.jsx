@@ -236,7 +236,7 @@ function App(){
 }
 function subEmoji(s){const m={'Face Wash':'🫧','Cream':'🧴','Serum':'✨','Sunscreen':'☀️','Toner':'💧','Face Mask':'🎭','Scrub':'🧖','Shampoo':'🧴','Conditioner':'🫧','Hair Oil':'🌿','Hair Serum':'✨','Lipstick':'💄','Foundation':'💅','Soap':'🧼','Perfume':'🌸'};return m[s]||'📦'}
 function ProductGridCard({product,onClick}){
- const baseLabel=String(product.size||product.regularSize||product.defaultSize||'').trim();
+ const baseLabel=String(product.size||product.regularSize||product.defaultSize||'Regular').trim();
  const baseVariant={label:baseLabel,mrp:Number(product.mrp||0),sale:Number(product.sale||0),isBase:true,image:product.image||''};
  const extraVariants=(Array.isArray(product.variants)?product.variants:[]).filter(v=>v&&String(v.label||'').trim()).map(v=>({...v,label:String(v.label).trim(),mrp:Number(v.mrp||0),sale:Number(v.sale||0)}));
  const baseKey=baseLabel.toLowerCase().replace(/\\s+/g,' ');
@@ -254,7 +254,7 @@ function ProductGridCard({product,onClick}){
  </div>
 }
 function ProductRow({product,onClick}){
- const baseLabel=String(product.size||product.regularSize||product.defaultSize||'').trim();
+ const baseLabel=String(product.size||product.regularSize||product.defaultSize||'Regular').trim();
  const baseVariant={label:baseLabel,mrp:Number(product.mrp||0),sale:Number(product.sale||0),isBase:true};
  const extraVariants=(Array.isArray(product.variants)?product.variants:[]).filter(v=>v&&String(v.label||'').trim()).map(v=>({...v,label:String(v.label).trim(),mrp:Number(v.mrp||0),sale:Number(v.sale||0)}));
  const baseKey=baseLabel.toLowerCase().replace(/\\s+/g,' ');
