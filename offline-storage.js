@@ -67,3 +67,16 @@ export async function offlineGet(storeName, id) {
     request.onerror = () => reject(request.error);
   });
 }
+
+export async function offlineReplaceAll(storeName, values) {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.clear();
+    values.forEach(value => { if (value?.id !== undefined && value?.id !== null) store.put(value); });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Offline replacement aborted.'));
+  });
+}
