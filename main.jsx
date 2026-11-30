@@ -137,7 +137,7 @@ function App(){
        setDoc(doc(db,'managerData','catalog','config','categories'),{items:localCategories,updatedAt:new Date().toISOString()}),
        setDoc(doc(db,'managerData','catalog','config','brands'),{items:localBrands,updatedAt:new Date().toISOString()})
      ]);
-     setCloudMigrationRequired(false);setCloudReady(true);setCloudSyncStatus('Migration complete · cloud sync active');
+     setCloudMigrationRequired(false);setCloudReady(true);setCloudSyncStatus('Migration complete · manual sync is available');
      setNotice('Catalogue backed up and migrated to Firestore');
    }catch(err){setCloudSyncError(err?.message||'Migration failed');setCloudSyncStatus('Migration failed');setNotice('Migration failed — local catalogue is still available');}
    finally{setCloudMigrating(false);setTimeout(()=>setNotice(''),4000);}
@@ -155,7 +155,7 @@ function App(){
    setManualSyncBusy(true);setCloudSyncStatus('Manual sync in progress…');setCloudSyncError('');
    try{
      const privateSnap=await getDocs(collection(db,'managerData','catalog','products'));
-     const activeIds=new Set(products.map(p=>String(p.id));
+     const activeIds=new Set(products.map(p=>String(p.id)));
      for(let i=0;i<products.length;i+=400){const batch=writeBatch(db);products.slice(i,i+400).forEach(p=>batch.set(doc(db,'managerData','catalog','products',String(p.id)),p));await batch.commit();}
      const stalePrivate=privateSnap.docs.filter(d=>!activeIds.has(d.id));
      for(let i=0;i<stalePrivate.length;i+=400){const batch=writeBatch(db);stalePrivate.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit();}
