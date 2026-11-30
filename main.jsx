@@ -148,7 +148,7 @@ function App(){
  const syncNow=async()=>{
    if(!authUser){setNotice('Sign in before syncing');setTimeout(()=>setNotice(''),3000);return;}
    if(manualSyncBusy)return;
-   if(products.length===0){setNotice('Nothing to sync');setTimeout(()=>setNotice(''),2500);return;}
+   if(products.length===0){setNotice('Nothing to sync');setTimeout(()=>setNotice(''),2500);return;}const oversized=products.filter(p=>new Blob([JSON.stringify(p)]).size>900000);if(oversized.length){setNotice('Sync blocked: '+oversized.length+' product image/data record(s) are too large. Compress or replace those images first.');setTimeout(()=>setNotice(''),5000);return;}
    const demoRows=demoProducts.filter(sample=>products.some(p=>String(p.id)===String(sample.id)));
    if(demoRows.length){setNotice('Sync blocked: sample/demo products detected. Remove demo rows first.');setTimeout(()=>setNotice(''),4500);return;}
    if(!confirm('Sync your current local catalogue to Firebase and update the website? This replaces the cloud catalogue with your local Product Manager data.'))return;
