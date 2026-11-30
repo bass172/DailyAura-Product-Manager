@@ -5,6 +5,7 @@ import './style.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase.js';
+import { offlineGetAll, offlinePutMany } from './offline-storage.js';
 
 const starterCategories = [
  {name:'Skin Care',icon:'🧴',subs:['Face Wash','Cream','Serum','Sunscreen','Toner','Face Mask','Scrub']},
@@ -56,8 +57,33 @@ function App(){
  const [products,setProducts]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-products'))||demoProducts}catch{return demoProducts}});
  const [categories,setCategories]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-categories'))||starterCategories}catch{return starterCategories}});
  const [brands,setBrands]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-brands'))||[]}catch{return []}});
+ const [offlineStorageReady,setOfflineStorageReady]=useState(false);
+ const [offlineStorageStatus,setOfflineStorageStatus]=useState('Preparing offline storage…');
+ useEffect(()=>{
+   let cancelled=false;
+   (async()=>{
+     try{
+       const [storedProducts,storedCategories,storedBrands]=await Promise.all([offlineGetAll('products'),offlineGetAll('categories'),offlineGetAll('brands')]);
+       if(cancelled)return;
+       const localProducts=(()=>{try{return JSON.parse(localStorage.getItem('da-products'))||demoProducts}catch{return demoProducts}})();
+       const localCategories=(()=>{try{return JSON.parse(localStorage.getItem('da-categories'))||starterCategories}catch{return starterCategories}})();
+       const localBrands=(()=>{try{return JSON.parse(localStorage.getItem('da-brands'))||[]}catch{return []}})();
+       if(storedProducts.length)setProducts(storedProducts);
+       else {setProducts(localProducts);await offlinePutMany('products',localProducts.map(p=>({...p,id:String(p.id)})));}
+       if(storedCategories.length)setCategories(storedCategories.map(({id,...category})=>category));
+       else {setCategories(localCategories);await offlinePutMany('categories',localCategories.map((category,index)=>({...category,id:String(index)})));}
+       if(storedBrands.length)setBrands(storedBrands.map(brand=>brand.name));
+       else {setBrands(localBrands);await offlinePutMany('brands',localBrands.map((name,index)=>({id:String(index),name})));}
+       if(!cancelled){setOfflineStorageStatus('Offline database ready');setOfflineStorageReady(true);}
+     }catch(error){
+       if(!cancelled){setOfflineStorageStatus('Offline database unavailable · browser backup active');setOfflineStorageReady(true);}
+     }
+   })();
+   return()=>{cancelled=true};
+ },[]);
  useEffect(()=>onAuthStateChanged(auth,user=>{setAuthUser(user);setAuthLoading(false)}),[]);
  
+ // Cloud bootstrap remains unchanged for this incremental step; offline persistence is now integrated.
  // Firestore bootstrap: never overwrite a non-empty cloud catalogue with local/demo data.
  useEffect(()=>{
    if(!authUser){setCloudReady(false);setCloudMigrationRequired(false);return;}
@@ -185,8 +211,9 @@ function App(){
  
  
  const [page,setPage]=useState('categories'); const [browseCategory,setBrowseCategory]=useState(''); const [browseSub,setBrowseSub]=useState(''); const [query,setQuery]=useState(''); const [filter,setFilter]=useState('all'); const [selected,setSelected]=useState(null); const [modal,setModal]=useState(''); const [editing,setEditing]=useState(null); const [form,setForm]=useState({}); const [notice,setNotice]=useState(''); const [showCost,setShowCost]=useState(true); const [catEdit,setCatEdit]=useState(null); const [newCategory,setNewCategory]=useState(''); const [newSub,setNewSub]=useState(''); const [activeSettings,setActiveSettings]=useState('Cloud Sync');  const [brandQuery,setBrandQuery]=useState(''); const [selectedBrand,setSelectedBrand]=useState(''); const [brandProductQuery,setBrandProductQuery]=useState(''); const [brandCategory,setBrandCategory]=useState(''); const [brandSubcategory,setBrandSubcategory]=useState(''); const [attentionReasonFilter,setAttentionReasonFilter]=useState(''); const [pricingBrand,setPricingBrand]=useState(''); const [pricingCategory,setPricingCategory]=useState(''); const [pricingSubcategory,setPricingSubcategory]=useState(''); const [pricingProductQuery,setPricingProductQuery]=useState(''); const [pricingEditing,setPricingEditing]=useState(null); const [pricingForm,setPricingForm]=useState({}); const [newBrandName,setNewBrandName]=useState(''); const [imageCategory,setImageCategory]=useState(''); const [imageSubcategory,setImageSubcategory]=useState(''); const [imageBrand,setImageBrand]=useState(''); const [imageEditing,setImageEditing]=useState(null); const [imageEditValue,setImageEditValue]=useState(''); const [bulkMode,setBulkMode]=useState(false); const [bulkSelected,setBulkSelected]=useState([]); const [csvPreview,setCsvPreview]=useState(null); const [csvImportMode,setCsvImportMode]=useState('add');
- useEffect(()=>localStorage.setItem('da-products',JSON.stringify(products)),[products]);
- useEffect(()=>localStorage.setItem('da-categories',JSON.stringify(categories)),[categories]); useEffect(()=>localStorage.setItem('da-brands',JSON.stringify(brands)),[brands]); useEffect(()=>{setBrands(old=>[...new Set([...old,...products.map(p=>String(p.brand||'').trim()).filter(Boolean)])])},[products]);
+ useEffect(()=>{localStorage.setItem('da-products',JSON.stringify(products));if(offlineStorageReady)offlinePutMany('products',products.map(p=>({...p,id:String(p.id)})).filter(p=>p.id!==undefined)).catch(()=>setOfflineStorageStatus('Offline save failed · browser backup active'));},[products,offlineStorageReady]);
+ useEffect(()=>{localStorage.setItem('da-categories',JSON.stringify(categories));if(offlineStorageReady)offlinePutMany('categories',categories.map((category,index)=>({...category,id:String(index)}))).catch(()=>setOfflineStorageStatus('Offline save failed · browser backup active'));},[categories,offlineStorageReady]);
+ useEffect(()=>{localStorage.setItem('da-brands',JSON.stringify(brands));if(offlineStorageReady)offlinePutMany('brands',brands.map((name,index)=>({id:String(index),name}))).catch(()=>setOfflineStorageStatus('Offline save failed · browser backup active'));},[brands,offlineStorageReady]); useEffect(()=>{setBrands(old=>[...new Set([...old,...products.map(p=>String(p.brand||'').trim()).filter(Boolean)])])},[products]);
  const published=products.filter(p=>automaticStatus(p)==='Published').length;
  
  const productSearch=products.filter(p=>`${p.name} ${p.brand} ${p.id}`.toLowerCase().includes(query.toLowerCase()));
