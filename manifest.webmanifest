@@ -1,0 +1,11 @@
+{
+  "name": "DailyAura Product Manager",
+  "short_name": "DailyAura Manager",
+  "description": "Offline-capable product catalogue manager",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7f6",
+  "theme_color": "#16a085",
+  "icons": []
+}
