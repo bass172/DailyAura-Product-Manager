@@ -54,9 +54,12 @@ const automaticStatus = p => publishIssues(p).length ? 'Unpublished' : 'Publishe
 function App(){
  const [cloudReloadKey,setCloudReloadKey]=useState(0); const [cloudReady,setCloudReady]=useState(false); const [cloudLoading,setCloudLoading]=useState(false); const [cloudMigrationRequired,setCloudMigrationRequired]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState('Checking cloud…'); const [cloudSyncError,setCloudSyncError]=useState(''); const [cloudMigrating,setCloudMigrating]=useState(false);
  const [authUser,setAuthUser]=useState(null); const [authLoading,setAuthLoading]=useState(true); const [loginEmail,setLoginEmail]=useState(''); const [loginPassword,setLoginPassword]=useState(''); const [loginError,setLoginError]=useState(''); const [loginBusy,setLoginBusy]=useState(false);
- const [products,setProducts]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-products'))||demoProducts}catch{return demoProducts}});
- const [categories,setCategories]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-categories'))||starterCategories}catch{return starterCategories}});
- const [brands,setBrands]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-brands'))||[]}catch{return []}});
+ const [products,setProductsRaw]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-products'))||demoProducts}catch{return demoProducts}});
+ const [categories,setCategoriesRaw]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-categories'))||starterCategories}catch{return starterCategories}});
+ const [brands,setBrandsRaw]=useState(()=>{try{return JSON.parse(localStorage.getItem('da-brands'))||[]}catch{return []}});
+ const setProducts=updater=>{if(manualSyncBusyRef.current){setNotice('Sync is in progress; changes are temporarily paused.');return;}setProductsRaw(updater);};
+ const setCategories=updater=>{if(manualSyncBusyRef.current){setNotice('Sync is in progress; changes are temporarily paused.');return;}setCategoriesRaw(updater);};
+ const setBrands=updater=>{if(manualSyncBusyRef.current){setNotice('Sync is in progress; changes are temporarily paused.');return;}setBrandsRaw(updater);};
  const [offlineStorageReady,setOfflineStorageReady]=useState(false);
  const [offlineStorageStatus,setOfflineStorageStatus]=useState('Preparing offline storage…');
  const offlineWriteQueueRef=useRef(Promise.resolve());
