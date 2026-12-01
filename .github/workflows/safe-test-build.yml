@@ -16,15 +16,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install dependencies
+      - name: Install web dependencies
         run: npm install
+      - name: Install Capacitor for Android packaging
+        run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
       - name: Run regression tests
         run: npm test
       - name: Build safe test app
         run: npm run build
-      - name: Upload safe test build (no deployment)
+      - name: Upload web build (no deployment)
         uses: actions/upload-artifact@v4
         with:
           name: dailyaura-safe-offline-test-build
           path: dist
+          retention-days: 7
+      - name: Create Android project
+        run: npx cap add android
+      - name: Sync app into Android project
+        run: npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build debug APK
+        run: cd android && ./gradlew assembleDebug
+      - name: Upload Android test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dailyaura-safe-test-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
