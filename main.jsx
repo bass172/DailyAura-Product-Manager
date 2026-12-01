@@ -51,6 +51,7 @@ function downloadFile(filename,content,type){const blob=new Blob([content],{type
 const attentionReason = p => [!p.name?'Missing name':null,!p.category?'Missing category':null,!p.subcategory?'Missing subcategory':null,!(Number(p.mrp)>0)?'Missing MRP':null,!(Number(p.sale)>0)?'Missing selling price':null,!p.image?'Missing image':null].filter(Boolean);
 const publishIssues = p => attentionReason(p);
 const automaticStatus = p => publishIssues(p).length ? 'Unpublished' : 'Published';
+const SAFE_TEST_MODE = true; // This branch never accesses production Firebase.
 function App(){
  const [cloudReloadKey,setCloudReloadKey]=useState(0); const [cloudReady,setCloudReady]=useState(false); const [cloudLoading,setCloudLoading]=useState(false); const [cloudMigrationRequired,setCloudMigrationRequired]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState('Checking cloud…'); const [cloudSyncError,setCloudSyncError]=useState(''); const [cloudMigrating,setCloudMigrating]=useState(false);
  const [authUser,setAuthUser]=useState(null); const [authLoading,setAuthLoading]=useState(true); const [loginEmail,setLoginEmail]=useState(''); const [loginPassword,setLoginPassword]=useState(''); const [loginError,setLoginError]=useState(''); const [loginBusy,setLoginBusy]=useState(false);
@@ -95,11 +96,12 @@ function App(){
    })();
    return()=>{cancelled=true};
  },[]);
- useEffect(()=>onAuthStateChanged(auth,user=>{setAuthUser(user);setAuthLoading(false)}),[]);
+ useEffect(()=>{if(SAFE_TEST_MODE){setAuthUser(null);setAuthLoading(false);return;}return onAuthStateChanged(auth,user=>{setAuthUser(user);setAuthLoading(false)})},[]);
  
  // Cloud bootstrap remains unchanged for this incremental step; offline persistence is now integrated.
  // Local-first bootstrap: cloud is checked for status only and never overwrites local state.
  useEffect(()=>{
+   if(SAFE_TEST_MODE){setCloudReady(false);setCloudMigrationRequired(false);setCloudLoading(false);setCloudSyncError('');setCloudSyncStatus('SAFE TEST MODE · cloud access disabled');return;}
    if(!authUser){setCloudReady(false);setCloudMigrationRequired(false);setCloudSyncStatus('Sign in to sync when online');return;}
    let cancelled=false;
    (async()=>{
@@ -121,6 +123,7 @@ function App(){
    return()=>{cancelled=true};
  },[authUser,cloudReloadKey]);
  const migrateLocalToCloud=async()=>{
+   if(SAFE_TEST_MODE){setNotice('Safe test mode: cloud migration is disabled.');setTimeout(()=>setNotice(''),3500);return;}
    if(!authUser||cloudMigrating)return;
    const localProducts=products,localCategories=categories,localBrands=brands;
    if(!Array.isArray(localProducts)||localProducts.length===0){
@@ -160,6 +163,7 @@ function App(){
  const [manualSyncBusy,setManualSyncBusy]=useState(false);
  const [lastManualSync,setLastManualSync]=useState(()=>localStorage.getItem('da-last-manual-sync')||'');
  const syncNow=async()=>{
+   if(SAFE_TEST_MODE){setNotice('Safe test mode: cloud sync is disabled. Your test data stays on this device.');setTimeout(()=>setNotice(''),4000);return;}
    if(!authUser){setNotice('Sign in before syncing');setTimeout(()=>setNotice(''),3000);return;}
    if(manualSyncBusy||manualSyncBusyRef.current)return;
    if(!offlineStorageReady||offlineStorageStatus!=='Offline database ready'){
@@ -249,8 +253,8 @@ function App(){
    }catch(err){setCloudSyncStatus('Manual sync failed · cloud may be partially updated');setCloudSyncError(err?.message||'Manual sync failed');setNotice('Sync failed · local backup is preserved; cloud may be partially updated');}
    finally{setManualSyncBusy(false);manualSyncBusyRef.current=false;setTimeout(()=>setNotice(''),4000);}
  };
- const handleLogin=async e=>{e.preventDefault();setLoginBusy(true);setLoginError('');try{await signInWithEmailAndPassword(auth,loginEmail.trim(),loginPassword)}catch(err){setLoginError(err?.message||'Login failed. Check your email and password.')}finally{setLoginBusy(false)}};
- const handleLogout=()=>signOut(auth);
+ const handleLogin=async e=>{e.preventDefault();if(SAFE_TEST_MODE){setLoginError('Sign-in is disabled in safe test mode.');return;}setLoginBusy(true);setLoginError('');try{await signInWithEmailAndPassword(auth,loginEmail.trim(),loginPassword)}catch(err){setLoginError(err?.message||'Login failed. Check your email and password.')}finally{setLoginBusy(false)}};
+ const handleLogout=()=>{if(!SAFE_TEST_MODE)return signOut(auth);};
  
  
  const [page,setPage]=useState('categories'); const [browseCategory,setBrowseCategory]=useState(''); const [browseSub,setBrowseSub]=useState(''); const [query,setQuery]=useState(''); const [filter,setFilter]=useState('all'); const [selected,setSelected]=useState(null); const [modal,setModal]=useState(''); const [editing,setEditing]=useState(null); const [form,setForm]=useState({}); const [notice,setNotice]=useState(''); const [showCost,setShowCost]=useState(true); const [catEdit,setCatEdit]=useState(null); const [newCategory,setNewCategory]=useState(''); const [newSub,setNewSub]=useState(''); const [activeSettings,setActiveSettings]=useState('Cloud Sync');  const [brandQuery,setBrandQuery]=useState(''); const [selectedBrand,setSelectedBrand]=useState(''); const [brandProductQuery,setBrandProductQuery]=useState(''); const [brandCategory,setBrandCategory]=useState(''); const [brandSubcategory,setBrandSubcategory]=useState(''); const [attentionReasonFilter,setAttentionReasonFilter]=useState(''); const [pricingBrand,setPricingBrand]=useState(''); const [pricingCategory,setPricingCategory]=useState(''); const [pricingSubcategory,setPricingSubcategory]=useState(''); const [pricingProductQuery,setPricingProductQuery]=useState(''); const [pricingEditing,setPricingEditing]=useState(null); const [pricingForm,setPricingForm]=useState({}); const [newBrandName,setNewBrandName]=useState(''); const [imageCategory,setImageCategory]=useState(''); const [imageSubcategory,setImageSubcategory]=useState(''); const [imageBrand,setImageBrand]=useState(''); const [imageEditing,setImageEditing]=useState(null); const [imageEditValue,setImageEditValue]=useState(''); const [bulkMode,setBulkMode]=useState(false); const [bulkSelected,setBulkSelected]=useState([]); const [csvPreview,setCsvPreview]=useState(null); const [csvImportMode,setCsvImportMode]=useState('add');
