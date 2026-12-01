@@ -23,3 +23,26 @@ test('delete removes only requested product record', async () => {
   await offlineDelete('products','x');
   assert.deepEqual(await offlineGetAll('products'),[{id:'y',name:'Y'}]);
 });
+
+
+test('local snapshot wins over stale IndexedDB after app restart', async () => {
+  const local=[{id:'offline-new',name:'Saved while offline',sale:45}];
+  const stale=[{id:'old',name:'Old catalogue'}];
+  assert.deepEqual(reconcileSnapshot(local,stale,[]),local);
+  await offlineReplaceAll('products',stale);
+  const reopenedLocal=local;
+  const reopenedIndexed=await offlineGetAll('products');
+  const recovered=reconcileSnapshot(reopenedLocal,reopenedIndexed,[]);
+  assert.deepEqual(recovered,local);
+  await offlineReplaceAll('products',recovered);
+  assert.deepEqual(await offlineGetAll('products'),local);
+});
+
+test('empty local snapshot is authoritative and does not resurrect stale IndexedDB rows', () => {
+  assert.deepEqual(reconcileSnapshot([], [{id:'stale',name:'Stale row'}], [{id:'demo'}]), []);
+});
+
+test('IndexedDB is recovery fallback when local snapshot is missing', () => {
+  const indexed=[{id:'saved',name:'IndexedDB saved record'}];
+  assert.deepEqual(reconcileSnapshot(null,indexed,[]),indexed);
+});
