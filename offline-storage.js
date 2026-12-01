@@ -80,3 +80,11 @@ export async function offlineReplaceAll(storeName, values) {
     tx.onabort = () => reject(tx.error || new Error('Offline replacement aborted.'));
   });
 }
+
+// Reconcile boot data safely: localStorage is the synchronous, write-through snapshot.
+// IndexedDB may lag behind if the queued write was interrupted during shutdown.
+export function reconcileSnapshot(localValue, indexedValue, fallbackValue) {
+  if (Array.isArray(localValue)) return localValue;
+  if (Array.isArray(indexedValue) && indexedValue.length > 0) return indexedValue;
+  return fallbackValue;
+}
