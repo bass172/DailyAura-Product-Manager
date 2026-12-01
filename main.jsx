@@ -74,9 +74,9 @@ function App(){
      try{
        const [storedProducts,storedCategories,storedBrands]=await Promise.all([offlineGetAll('products'),offlineGetAll('categories'),offlineGetAll('brands')]);
        if(cancelled)return;
-       const localProducts=(()=>{try{return JSON.parse(localStorage.getItem('da-products'))||demoProducts}catch{return demoProducts}})();
-       const localCategories=(()=>{try{return JSON.parse(localStorage.getItem('da-categories'))||starterCategories}catch{return starterCategories}})();
-       const localBrands=(()=>{try{return JSON.parse(localStorage.getItem('da-brands'))||[]}catch{return []}})();
+       const localProducts=(()=>{try{const raw=localStorage.getItem('da-products');const parsed=raw===null?null:JSON.parse(raw);return Array.isArray(parsed)?parsed:null}catch{return null}})();
+       const localCategories=(()=>{try{const raw=localStorage.getItem('da-categories');const parsed=raw===null?null:JSON.parse(raw);return Array.isArray(parsed)?parsed:null}catch{return null}})();
+       const localBrands=(()=>{try{const raw=localStorage.getItem('da-brands');const parsed=raw===null?null:JSON.parse(raw);return Array.isArray(parsed)?parsed:null}catch{return null}})();
        // Prefer localStorage snapshots: setters write them synchronously before UI state.
        // IndexedDB writes are queued and can lag if the app closes unexpectedly.
        const reconciledProducts=reconcileSnapshot(Array.isArray(localProducts)?localProducts:null,storedProducts,demoProducts);
