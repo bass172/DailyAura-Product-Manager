@@ -152,31 +152,24 @@ function App(){
      setNotice('Sync blocked: offline storage is not fully verified. Please reload the app and try again.');
      setTimeout(()=>setNotice(''),5000);return;
    }
-   // Sync must use a verified durable snapshot. IndexedDB is preferred; React state
-   // contributes only records missing from IndexedDB, never overwrites durable records.
-   let syncProducts=[];
+   // Current React state is the freshest user-visible snapshot. Never prefer a possibly
+   // stale IndexedDB record merely because its ID exists. Persist and verify the complete
+   // snapshot (including every field) before any cloud operation.
+   let syncProducts=products.filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
    try{
-     const durableProducts=await offlineGetAll('products');
-     const durableMap=new Map(durableProducts.filter(p=>p&&p.id!=null).map(p=>[String(p.id),p]));
-     products.filter(p=>p&&p.id!=null).forEach(p=>{const id=String(p.id);if(!durableMap.has(id))durableMap.set(id,p);});
-     syncProducts=[...durableMap.values()];
      if(!syncProducts.length){
-       setNotice('Sync blocked: no verified products found in offline storage.');
+       setNotice('Sync blocked: no products found in the current catalogue.');
        setTimeout(()=>setNotice(''),5000);return;
      }
-     // Write and read back the exact candidate snapshot before any cloud replacement.
-     await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
-     const readBack=await offlineGetAll('products');
-     const expectedIds=new Set(syncProducts.map(p=>String(p.id)));
-     const verifiedIds=new Set(readBack.map(p=>String(p.id)));
-     if(readBack.length!==syncProducts.length||[...expectedIds].some(id=>!verifiedIds.has(id))){
-       throw new Error('Offline catalogue read-back verification failed');
-     }
-     syncProducts=readBack;
-     setProducts(syncProducts);
+     const expected=JSON.stringify([...syncProducts].sort((a,b)=>a.id.localeCompare(b.id)));
      localStorage.setItem('da-products',JSON.stringify(syncProducts));
+     await offlineReplaceAll('products',syncProducts);
+     const readBack=(await offlineGetAll('products')).filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
+     const actual=JSON.stringify([...readBack].sort((a,b)=>a.id.localeCompare(b.id)));
+     if(actual!==expected)throw new Error('Full offline snapshot differs after durable write/read-back.');
+     syncProducts=readBack;
    }catch(storageError){
-     setNotice('Sync blocked: offline catalogue verification failed. No cloud changes were made.');
+     setNotice('Sync blocked: the latest catalogue could not be saved and verified locally. No cloud changes were made.');
      setTimeout(()=>setNotice(''),5000);return;
    }
    const oversized=syncProducts.filter(p=>new Blob([JSON.stringify(p)]).size>900000);if(oversized.length){setNotice('Sync blocked: '+oversized.length+' product image/data record(s) are too large. Compress or replace those images first.');setTimeout(()=>setNotice(''),5000);return;}
