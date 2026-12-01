@@ -148,15 +148,39 @@ function App(){
  const syncNow=async()=>{
    if(!authUser){setNotice('Sign in before syncing');setTimeout(()=>setNotice(''),3000);return;}
    if(manualSyncBusy)return;
-   if(products.length===0){setNotice('Nothing to sync');setTimeout(()=>setNotice(''),2500);return;}const oversized=products.filter(p=>new Blob([JSON.stringify(p)]).size>900000);if(oversized.length){setNotice('Sync blocked: '+oversized.length+' product image/data record(s) are too large. Compress or replace those images first.');setTimeout(()=>setNotice(''),5000);return;}
-   const demoRows=demoProducts.filter(sample=>products.some(p=>String(p.id)===String(sample.id)));
+   if(products.length===0){setNotice('Nothing to sync');setTimeout(()=>setNotice(''),2500);return;}
+   // Read the durable offline catalogue before sync. Recover records found in IndexedDB
+   // but missing from React state, and never start a cloud replacement with a smaller snapshot.
+   let syncProducts=[...products];
+   try{
+     const durableProducts=await offlineGetAll('products');
+     const stateIds=new Set(syncProducts.map(p=>String(p.id)));
+     const missingFromState=durableProducts.filter(p=>!stateIds.has(String(p.id)));
+     if(missingFromState.length){
+       syncProducts=[...missingFromState,...syncProducts];
+       setProducts(syncProducts);
+       localStorage.setItem('da-products',JSON.stringify(syncProducts));
+       await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
+       setNotice('Recovered '+missingFromState.length+' product(s) from offline storage before sync');
+     }
+   }catch(storageError){
+     setNotice('Warning: offline database could not be verified. Sync cancelled for safety.');
+     setTimeout(()=>setNotice(''),5000);
+     return;
+   }
+   if(syncProducts.length===0){setNotice('Nothing to sync');setTimeout(()=>setNotice(''),2500);return;}
+   const oversized=syncProducts.filter(p=>new Blob([JSON.stringify(p)]).size>900000);if(oversized.length){setNotice('Sync blocked: '+oversized.length+' product image/data record(s) are too large. Compress or replace those images first.');setTimeout(()=>setNotice(''),5000);return;}
+   const demoRows=demoProducts.filter(sample=>syncProducts.some(p=>String(p.id)===String(sample.id)));
    if(demoRows.length){setNotice('Sync blocked: sample/demo products detected. Remove demo rows first.');setTimeout(()=>setNotice(''),4500);return;}
-   if(!confirm('Sync your current local catalogue to Firebase and update the website? This replaces the cloud catalogue with your local Product Manager data.'))return;
+   if(!confirm('Sync '+syncProducts.length+' products from your verified local catalogue to Firebase and update the website? This replaces the cloud catalogue with your local Product Manager data.'))return;
    setManualSyncBusy(true);setCloudSyncStatus('Manual sync in progress…');setCloudSyncError('');
    try{
+     // Durable local backup before any cloud writes.
+     localStorage.setItem('da-products',JSON.stringify(syncProducts));
+     await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
      const privateSnap=await getDocs(collection(db,'managerData','catalog','products'));
-     const activeIds=new Set(products.map(p=>String(p.id)));
-     for(let i=0;i<products.length;i+=400){const batch=writeBatch(db);products.slice(i,i+400).forEach(p=>batch.set(doc(db,'managerData','catalog','products',String(p.id)),p));await batch.commit();}
+     const activeIds=new Set(syncProducts.map(p=>String(p.id)));
+     for(let i=0;i<syncProducts.length;i+=400){const batch=writeBatch(db);syncProducts.slice(i,i+400).forEach(p=>batch.set(doc(db,'managerData','catalog','products',String(p.id)),p));await batch.commit();}
      const stalePrivate=privateSnap.docs.filter(d=>!activeIds.has(d.id));
      for(let i=0;i<stalePrivate.length;i+=400){const batch=writeBatch(db);stalePrivate.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit();}
      await Promise.all([
@@ -164,7 +188,7 @@ function App(){
        setDoc(doc(db,'managerData','catalog','config','brands'),{items:brands,updatedAt:new Date().toISOString()}),
        setDoc(doc(db,'publicCatalog','items','config','categories'),{items:categories,updatedAt:new Date().toISOString()})
      ]);
-     const publicProducts=products.filter(p=>automaticStatus(p)==='Published').map(p=>({id:p.id,name:p.name,brand:p.brand||'',category:p.category||'',subcategory:p.subcategory||'',mrp:Number(p.mrp||0),sale:Number(p.sale||0),size:p.size||'',image:p.image||'',variants:(p.variants||[]).map(v=>({label:v.label||'',mrp:Number(v.mrp||0),sale:Number(v.sale||0),image:v.image||'',outOfStock:!!v.outOfStock})),clearingOut:!!p.clearingOut,outOfStock:!!p.outOfStock,status:'Published'}));
+     const publicProducts=syncProducts.filter(p=>automaticStatus(p)==='Published').map(p=>({id:p.id,name:p.name,brand:p.brand||'',category:p.category||'',subcategory:p.subcategory||'',mrp:Number(p.mrp||0),sale:Number(p.sale||0),size:p.size||'',image:p.image||'',variants:(p.variants||[]).map(v=>({label:v.label||'',mrp:Number(v.mrp||0),sale:Number(v.sale||0),image:v.image||'',outOfStock:!!v.outOfStock})),clearingOut:!!p.clearingOut,outOfStock:!!p.outOfStock,status:'Published'}));
      const publicSnap=await getDocs(collection(db,'publicCatalog','items','products'));
      const publicIds=new Set(publicProducts.map(p=>String(p.id)));
      for(let i=0;i<publicProducts.length;i+=400){const batch=writeBatch(db);publicProducts.slice(i,i+400).forEach(p=>batch.set(doc(db,'publicCatalog','items','products',String(p.id)),p));await batch.commit();}
