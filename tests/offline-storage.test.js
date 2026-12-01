@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { indexedDB } from 'fake-indexeddb';
 globalThis.window = { indexedDB };
 globalThis.indexedDB = indexedDB;
-const { offlineGetAll, offlinePut, offlineGet, offlineReplaceAll, offlineDelete } = await import('../offline-storage.js');
+const { offlineGetAll, offlinePut, offlineGet, offlineReplaceAll, offlineDelete, reconcileSnapshot } = await import('../offline-storage.js');
 
 test('replace-all writes complete records and removes stale records', async () => {
   await offlineReplaceAll('products', [{id:'a',name:'Alpha',sale:10},{id:'b',name:'Beta',sale:20}]);
