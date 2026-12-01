@@ -187,7 +187,7 @@ function App(){
      localStorage.setItem('da-pre-sync-backup',JSON.stringify(backup));
      await offlinePut('metadata',backup);
      const backupRead=await offlineGet('metadata','pre-sync-backup');
-     if(!backupRead||backupRead.products?.length!==syncProducts.length)throw new Error('Pre-sync backup could not be verified; cloud sync cancelled.');
+     if(!backupRead||JSON.stringify(backupRead.products)!==JSON.stringify(syncProducts)||JSON.stringify(backupRead.categories)!==JSON.stringify(categories)||JSON.stringify(backupRead.brands)!==JSON.stringify(brands))throw new Error('Pre-sync backup contents failed verification; cloud sync cancelled.');
      localStorage.setItem('da-products',JSON.stringify(syncProducts));
      await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
      const privateSnap=await getDocs(collection(db,'managerData','catalog','products'));
