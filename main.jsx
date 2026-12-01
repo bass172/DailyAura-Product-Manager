@@ -169,10 +169,13 @@ function App(){
    // Current React state is the freshest user-visible snapshot. Never prefer a possibly
    // stale IndexedDB record merely because its ID exists. Persist and verify the complete
    // snapshot (including every field) before any cloud operation.
-   let syncProducts=products.filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
+   let syncProducts=productsSnapshotRef.current.filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
+   const syncCategories=categoriesSnapshotRef.current;
+   const syncBrands=brandsSnapshotRef.current;
    try{
      await offlineWriteQueueRef.current;
-     if(offlineWriteErrorsRef.current.products)throw offlineWriteErrorsRef.current.products;
+     const failedStore=['products','categories','brands'].find(name=>offlineWriteErrorsRef.current[name]);
+     if(failedStore)throw offlineWriteErrorsRef.current[failedStore];
      if(!syncProducts.length){
        setNotice('Sync blocked: no products found in the current catalogue.');
        setTimeout(()=>setNotice(''),5000);return;
@@ -184,6 +187,13 @@ function App(){
      const actual=JSON.stringify([...readBack].sort((a,b)=>a.id.localeCompare(b.id)));
      if(actual!==expected)throw new Error('Full offline snapshot differs after durable write/read-back.');
      syncProducts=readBack;
+     const expectedCategories=syncCategories.map((category,index)=>({...category,id:String(index)}));
+     const expectedBrands=syncBrands.map((name,index)=>({id:String(index),name}));
+     await offlineReplaceAll('categories',expectedCategories);
+     await offlineReplaceAll('brands',expectedBrands);
+     const [categoryReadBack,brandReadBack]=await Promise.all([offlineGetAll('categories'),offlineGetAll('brands')]);
+     const normalizeRecords=records=>JSON.stringify([...records].sort((a,b)=>String(a.id).localeCompare(String(b.id))));
+     if(normalizeRecords(categoryReadBack)!==normalizeRecords(expectedCategories)||normalizeRecords(brandReadBack)!==normalizeRecords(expectedBrands))throw new Error('Local categories or brands snapshot differs after durable read-back.');
    }catch(storageError){
      setNotice('Sync blocked: the latest catalogue could not be saved and verified locally. No cloud changes were made.');
      setTimeout(()=>setNotice(''),5000);return;
@@ -194,11 +204,11 @@ function App(){
    if(!confirm('Sync '+syncProducts.length+' products from your verified local catalogue to Firebase and update the website? This replaces the cloud catalogue with your local Product Manager data.'))return;
    setManualSyncBusy(true);manualSyncBusyRef.current=true;setCloudSyncStatus('Manual sync in progress…');setCloudSyncError('');
    try{
-     const backup={id:'pre-sync-backup',type:'catalogue-backup',createdAt:new Date().toISOString(),products:syncProducts,categories,brands};
+     const backup={id:'pre-sync-backup',type:'catalogue-backup',createdAt:new Date().toISOString(),products:syncProducts,categories:syncCategories,brands:syncBrands};
      localStorage.setItem('da-pre-sync-backup',JSON.stringify(backup));
      await offlinePut('metadata',backup);
      const backupRead=await offlineGet('metadata','pre-sync-backup');
-     if(!backupRead||JSON.stringify(backupRead.products)!==JSON.stringify(syncProducts)||JSON.stringify(backupRead.categories)!==JSON.stringify(categories)||JSON.stringify(backupRead.brands)!==JSON.stringify(brands))throw new Error('Pre-sync backup contents failed verification; cloud sync cancelled.');
+     if(!backupRead||JSON.stringify(backupRead.products)!==JSON.stringify(syncProducts)||JSON.stringify(backupRead.categories)!==JSON.stringify(syncCategories)||JSON.stringify(backupRead.brands)!==JSON.stringify(syncBrands))throw new Error('Pre-sync backup contents failed verification; cloud sync cancelled.');
      localStorage.setItem('da-products',JSON.stringify(syncProducts));
      await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
      const privateSnap=await getDocs(collection(db,'managerData','catalog','products'));
@@ -207,9 +217,9 @@ function App(){
      const stalePrivate=privateSnap.docs.filter(d=>!activeIds.has(d.id));
      for(let i=0;i<stalePrivate.length;i+=400){const batch=writeBatch(db);stalePrivate.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit();}
      await Promise.all([
-       setDoc(doc(db,'managerData','catalog','config','categories'),{items:categories,updatedAt:new Date().toISOString()}),
-       setDoc(doc(db,'managerData','catalog','config','brands'),{items:brands,updatedAt:new Date().toISOString()}),
-       setDoc(doc(db,'publicCatalog','items','config','categories'),{items:categories,updatedAt:new Date().toISOString()})
+       setDoc(doc(db,'managerData','catalog','config','categories'),{items:syncCategories,updatedAt:new Date().toISOString()}),
+       setDoc(doc(db,'managerData','catalog','config','brands'),{items:syncBrands,updatedAt:new Date().toISOString()}),
+       setDoc(doc(db,'publicCatalog','items','config','categories'),{items:syncCategories,updatedAt:new Date().toISOString()})
      ]);
      const publicProducts=syncProducts.filter(p=>automaticStatus(p)==='Published').map(p=>({id:p.id,name:p.name,brand:p.brand||'',category:p.category||'',subcategory:p.subcategory||'',mrp:Number(p.mrp||0),sale:Number(p.sale||0),size:p.size||'',image:p.image||'',variants:(p.variants||[]).map(v=>({label:v.label||'',mrp:Number(v.mrp||0),sale:Number(v.sale||0),image:v.image||'',outOfStock:!!v.outOfStock})),clearingOut:!!p.clearingOut,outOfStock:!!p.outOfStock,status:'Published'}));
      const publicSnap=await getDocs(collection(db,'publicCatalog','items','products'));
