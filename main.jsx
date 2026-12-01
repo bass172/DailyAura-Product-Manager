@@ -5,7 +5,7 @@ import './style.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase.js';
-import { offlineGetAll, offlineReplaceAll, offlinePut, offlineGet } from './offline-storage.js';
+import { offlineGetAll, offlineReplaceAll, offlinePut, offlineGet, reconcileSnapshot } from './offline-storage.js';
 
 const starterCategories = [
  {name:'Skin Care',icon:'🧴',subs:['Face Wash','Cream','Serum','Sunscreen','Toner','Face Mask','Scrub']},
@@ -77,12 +77,17 @@ function App(){
        const localProducts=(()=>{try{return JSON.parse(localStorage.getItem('da-products'))||demoProducts}catch{return demoProducts}})();
        const localCategories=(()=>{try{return JSON.parse(localStorage.getItem('da-categories'))||starterCategories}catch{return starterCategories}})();
        const localBrands=(()=>{try{return JSON.parse(localStorage.getItem('da-brands'))||[]}catch{return []}})();
-       if(storedProducts.length)setProducts(storedProducts);
-       else {setProducts(localProducts);await offlineReplaceAll('products',localProducts.map(p=>({...p,id:String(p.id)})));}
-       if(storedCategories.length)setCategories(storedCategories.map(({id,...category})=>category));
-       else {setCategories(localCategories);await offlineReplaceAll('categories',localCategories.map((category,index)=>({...category,id:String(index)})));}
-       if(storedBrands.length)setBrands(storedBrands.map(brand=>brand.name));
-       else {setBrands(localBrands);await offlineReplaceAll('brands',localBrands.map((name,index)=>({id:String(index),name})));}
+       // Prefer localStorage snapshots: setters write them synchronously before UI state.
+       // IndexedDB writes are queued and can lag if the app closes unexpectedly.
+       const reconciledProducts=reconcileSnapshot(Array.isArray(localProducts)?localProducts:null,storedProducts,demoProducts);
+       const reconciledCategories=reconcileSnapshot(Array.isArray(localCategories)?localCategories:null,storedCategories.map(({id,...category})=>category),starterCategories);
+       const reconciledBrands=reconcileSnapshot(Array.isArray(localBrands)?localBrands:null,storedBrands.map(brand=>brand.name),[]);
+       setProducts(reconciledProducts);
+       await offlineReplaceAll('products',reconciledProducts.map(p=>({...p,id:String(p.id)})));
+       setCategories(reconciledCategories);
+       await offlineReplaceAll('categories',reconciledCategories.map((category,index)=>({...category,id:String(index)})));
+       setBrands(reconciledBrands);
+       await offlineReplaceAll('brands',reconciledBrands.map((name,index)=>({id:String(index),name})));
        if(!cancelled){setOfflineStorageStatus('Offline database ready');setOfflineStorageReady(true);}
      }catch(error){
        if(!cancelled){setOfflineStorageStatus('Offline database unavailable · browser backup active');setOfflineStorageReady(true);}
