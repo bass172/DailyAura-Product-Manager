@@ -338,14 +338,14 @@ function ProductRow({product,onClick}){
  const variants=[baseVariant,...extraVariants.filter(v=>v.label.toLowerCase().replace(/\\s+/g,' ')!==baseKey)];
  const [variantIndex,setVariantIndex]=useState(0);
  const selectedVariant=variants[Math.min(variantIndex,variants.length-1)]||baseVariant;
- return <div className="product-row product-card-row" role="button" tabIndex={0} onClick={onClick} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onClick()}}}>
+ return <div className="product-row product-card-row">
   <div className="product-list-left">
    <strong title={product.name}>{product.name}</strong>
    <div className="product-variants" onClick={e=>e.stopPropagation()} aria-label="Select product size or variant">
     {variants.map((v,i)=>v.isBase&&!v.label?null:<button key={i} type="button" className={`variant-chip ${i===variantIndex?'selected':''}`} onClick={()=>setVariantIndex(i)} title={`MRP ${fmt(v.mrp)} · Selling ${fmt(v.sale)}`}>{v.label}</button>)}
    </div>
   </div>
-  <div className="product-row-prices" aria-label="Selected variant prices">
+  <div className="product-row-prices product-edit-click-zone" aria-label="Selected variant prices" role="button" tabIndex={0} onClick={onClick} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onClick()}}}>
    <span className="product-row-mrp"><small>MRP</small><del>{fmt(selectedVariant.mrp)}</del></span>
    <span className="product-row-sale"><small>Price</small><strong>{fmt(selectedVariant.sale)}</strong></span>
   </div>
