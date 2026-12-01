@@ -5,7 +5,7 @@ import './style.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase.js';
-import { offlineGetAll, offlineReplaceAll } from './offline-storage.js';
+import { offlineGetAll, offlineReplaceAll, offlinePut, offlineGet } from './offline-storage.js';
 
 const starterCategories = [
  {name:'Skin Care',icon:'🧴',subs:['Face Wash','Cream','Serum','Sunscreen','Toner','Face Mask','Scrub']},
@@ -60,7 +60,7 @@ function App(){
  const [offlineStorageReady,setOfflineStorageReady]=useState(false);
  const [offlineStorageStatus,setOfflineStorageStatus]=useState('Preparing offline storage…');
  const offlineWriteQueueRef=useRef(Promise.resolve());
- const offlineWriteErrorRef=useRef(null);
+ const offlineWriteErrorsRef=useRef({});
  const manualSyncBusyRef=useRef(false);
  useEffect(()=>{
    let cancelled=false;
@@ -161,7 +161,7 @@ function App(){
    let syncProducts=products.filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
    try{
      await offlineWriteQueueRef.current;
-     if(offlineWriteErrorRef.current)throw offlineWriteErrorRef.current;
+     if(offlineWriteErrorsRef.current.products)throw offlineWriteErrorsRef.current.products;
      if(!syncProducts.length){
        setNotice('Sync blocked: no products found in the current catalogue.');
        setTimeout(()=>setNotice(''),5000);return;
@@ -216,7 +216,7 @@ function App(){
  
  
  const [page,setPage]=useState('categories'); const [browseCategory,setBrowseCategory]=useState(''); const [browseSub,setBrowseSub]=useState(''); const [query,setQuery]=useState(''); const [filter,setFilter]=useState('all'); const [selected,setSelected]=useState(null); const [modal,setModal]=useState(''); const [editing,setEditing]=useState(null); const [form,setForm]=useState({}); const [notice,setNotice]=useState(''); const [showCost,setShowCost]=useState(true); const [catEdit,setCatEdit]=useState(null); const [newCategory,setNewCategory]=useState(''); const [newSub,setNewSub]=useState(''); const [activeSettings,setActiveSettings]=useState('Cloud Sync');  const [brandQuery,setBrandQuery]=useState(''); const [selectedBrand,setSelectedBrand]=useState(''); const [brandProductQuery,setBrandProductQuery]=useState(''); const [brandCategory,setBrandCategory]=useState(''); const [brandSubcategory,setBrandSubcategory]=useState(''); const [attentionReasonFilter,setAttentionReasonFilter]=useState(''); const [pricingBrand,setPricingBrand]=useState(''); const [pricingCategory,setPricingCategory]=useState(''); const [pricingSubcategory,setPricingSubcategory]=useState(''); const [pricingProductQuery,setPricingProductQuery]=useState(''); const [pricingEditing,setPricingEditing]=useState(null); const [pricingForm,setPricingForm]=useState({}); const [newBrandName,setNewBrandName]=useState(''); const [imageCategory,setImageCategory]=useState(''); const [imageSubcategory,setImageSubcategory]=useState(''); const [imageBrand,setImageBrand]=useState(''); const [imageEditing,setImageEditing]=useState(null); const [imageEditValue,setImageEditValue]=useState(''); const [bulkMode,setBulkMode]=useState(false); const [bulkSelected,setBulkSelected]=useState([]); const [csvPreview,setCsvPreview]=useState(null); const [csvImportMode,setCsvImportMode]=useState('add');
- const queueOfflineWrite=(storeName,values)=>{offlineWriteQueueRef.current=offlineWriteQueueRef.current.then(()=>offlineReplaceAll(storeName,values)).then(()=>{offlineWriteErrorRef.current=null}).catch(error=>{offlineWriteErrorRef.current=error;setOfflineStorageStatus('Offline save failed · sync blocked');throw error;});return offlineWriteQueueRef.current;};
+ const queueOfflineWrite=(storeName,values)=>{offlineWriteQueueRef.current=offlineWriteQueueRef.current.catch(()=>{}).then(()=>offlineReplaceAll(storeName,values)).then(()=>{offlineWriteErrorsRef.current[storeName]=null;}).catch(error=>{offlineWriteErrorsRef.current[storeName]=error;setOfflineStorageStatus('Offline save failed · sync blocked');});return offlineWriteQueueRef.current;};
  useEffect(()=>{localStorage.setItem('da-products',JSON.stringify(products));if(offlineStorageReady)queueOfflineWrite('products',products.map(p=>({...p,id:String(p.id)})).filter(p=>p.id!==undefined));},[products,offlineStorageReady]);
  useEffect(()=>{localStorage.setItem('da-categories',JSON.stringify(categories));if(offlineStorageReady)queueOfflineWrite('categories',categories.map((category,index)=>({...category,id:String(index)})));},[categories,offlineStorageReady]);
  useEffect(()=>{localStorage.setItem('da-brands',JSON.stringify(brands));if(offlineStorageReady)queueOfflineWrite('brands',brands.map((name,index)=>({id:String(index),name})));},[brands,offlineStorageReady]); useEffect(()=>{setBrands(old=>[...new Set([...old,...products.map(p=>String(p.brand||'').trim()).filter(Boolean)])])},[products]);
