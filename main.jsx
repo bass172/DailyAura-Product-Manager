@@ -227,9 +227,26 @@ function App(){
      for(let i=0;i<publicProducts.length;i+=400){const batch=writeBatch(db);publicProducts.slice(i,i+400).forEach(p=>batch.set(doc(db,'publicCatalog','items','products',String(p.id)),p));await batch.commit();}
      const stalePublic=publicSnap.docs.filter(d=>!publicIds.has(d.id));
      for(let i=0;i<stalePublic.length;i+=400){const batch=writeBatch(db);stalePublic.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit();}
+     // Verify the complete cloud result before reporting success. Firestore sync is multi-step,
+     // so read-back also detects partial writes or failed stale-record cleanup.
+     const [privateVerify,privateCategoryVerify,privateBrandVerify,publicVerify,publicCategoryVerify]=await Promise.all([
+       getDocs(collection(db,'managerData','catalog','products')),
+       getDoc(doc(db,'managerData','catalog','config','categories')),
+       getDoc(doc(db,'managerData','catalog','config','brands')),
+       getDocs(collection(db,'publicCatalog','items','products')),
+       getDoc(doc(db,'publicCatalog','items','config','categories'))
+     ]);
+     const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+     const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+     const privateExpected=[...syncProducts].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+     const privateActual=privateVerify.docs.map(d=>d.data()).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+     const publicExpected=[...publicProducts].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+     const publicActual=publicVerify.docs.map(d=>d.data()).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+     if(!same(privateActual,privateExpected)||!same(publicActual,publicExpected)||!same(privateCategoryVerify.data()?.items,syncCategories)||!same(privateBrandVerify.data()?.items,syncBrands)||!same(publicCategoryVerify.data()?.items,syncCategories))throw new Error('Cloud read-back verification failed. The cloud may be partially updated; local backup is preserved.');
+     if(publicActual.some(p=>'cost' in p || p.variants?.some(v=>'cost' in v)))throw new Error('Public catalogue verification detected private cost fields.');
      const syncedAt=new Date().toISOString();setLastManualSync(syncedAt);localStorage.setItem('da-last-manual-sync',syncedAt);
      setCloudMigrationRequired(false);setCloudReady(true);setCloudSyncStatus('Manual sync successful · '+publicProducts.length+' public products');setNotice('Sync complete · website catalogue updated');
-   }catch(err){setCloudSyncStatus('Manual sync failed');setCloudSyncError(err?.message||'Manual sync failed');setNotice('Sync failed · local data remains saved');}
+   }catch(err){setCloudSyncStatus('Manual sync failed · cloud may be partially updated');setCloudSyncError(err?.message||'Manual sync failed');setNotice('Sync failed · local backup is preserved; cloud may be partially updated');}
    finally{setManualSyncBusy(false);manualSyncBusyRef.current=false;setTimeout(()=>setNotice(''),4000);}
  };
  const handleLogin=async e=>{e.preventDefault();setLoginBusy(true);setLoginError('');try{await signInWithEmailAndPassword(auth,loginEmail.trim(),loginPassword)}catch(err){setLoginError(err?.message||'Login failed. Check your email and password.')}finally{setLoginBusy(false)}};
