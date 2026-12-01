@@ -1,0 +1,30 @@
+name: Safe Offline Test Build
+
+on:
+  push:
+    branches: [offline-safe-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  safe-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Run regression tests
+        run: npm test
+      - name: Build safe test app
+        run: npm run build
+      - name: Upload safe test build (no deployment)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dailyaura-safe-offline-test-build
+          path: dist
+          retention-days: 7
