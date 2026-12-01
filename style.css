@@ -134,3 +134,11 @@
  .settings-tabs{overflow-x:auto;white-space:nowrap}.settings-tabs button{min-height:40px}.cloud-metrics{gap:8px}.cloud-metrics>div{padding:10px}.cloud-metrics strong{font-size:19px}.csv-preview-table{max-height:38dvh}.pricing-row{flex-wrap:wrap}.bulk-action-bar{gap:8px;padding:10px}.product-icon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:380px){.metric{padding:10px}.metric strong{font-size:22px}.shortcut{padding:9px;font-size:10px}.product-row{gap:6px}.status{font-size:8px}}
+
+
+/* Safe-test Android system-bar spacing: keep app chrome clear of Android status/navigation areas. */
+@media(max-width:650px){
+  .topbar{height:calc(60px + max(24px,env(safe-area-inset-top)));padding-top:max(24px,env(safe-area-inset-top));}
+  .bottom-nav{bottom:max(24px,env(safe-area-inset-bottom));height:70px;padding:4px 3px;}
+  .main-content{padding-bottom:calc(104px + max(24px,env(safe-area-inset-bottom)));}
+}
