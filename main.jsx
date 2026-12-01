@@ -148,27 +148,37 @@ function App(){
  const syncNow=async()=>{
    if(!authUser){setNotice('Sign in before syncing');setTimeout(()=>setNotice(''),3000);return;}
    if(manualSyncBusy)return;
-   if(products.length===0){setNotice('Nothing to sync');setTimeout(()=>setNotice(''),2500);return;}
-   // Read the durable offline catalogue before sync. Recover records found in IndexedDB
-   // but missing from React state, and never start a cloud replacement with a smaller snapshot.
-   let syncProducts=[...products];
+   if(!offlineStorageReady||offlineStorageStatus!=='Offline database ready'){
+     setNotice('Sync blocked: offline storage is not fully verified. Please reload the app and try again.');
+     setTimeout(()=>setNotice(''),5000);return;
+   }
+   // Sync must use a verified durable snapshot. IndexedDB is preferred; React state
+   // contributes only records missing from IndexedDB, never overwrites durable records.
+   let syncProducts=[];
    try{
      const durableProducts=await offlineGetAll('products');
-     const stateIds=new Set(syncProducts.map(p=>String(p.id)));
-     const missingFromState=durableProducts.filter(p=>!stateIds.has(String(p.id)));
-     if(missingFromState.length){
-       syncProducts=[...missingFromState,...syncProducts];
-       setProducts(syncProducts);
-       localStorage.setItem('da-products',JSON.stringify(syncProducts));
-       await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
-       setNotice('Recovered '+missingFromState.length+' product(s) from offline storage before sync');
+     const durableMap=new Map(durableProducts.filter(p=>p&&p.id!=null).map(p=>[String(p.id),p]));
+     products.filter(p=>p&&p.id!=null).forEach(p=>{const id=String(p.id);if(!durableMap.has(id))durableMap.set(id,p);});
+     syncProducts=[...durableMap.values()];
+     if(!syncProducts.length){
+       setNotice('Sync blocked: no verified products found in offline storage.');
+       setTimeout(()=>setNotice(''),5000);return;
      }
+     // Write and read back the exact candidate snapshot before any cloud replacement.
+     await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
+     const readBack=await offlineGetAll('products');
+     const expectedIds=new Set(syncProducts.map(p=>String(p.id)));
+     const verifiedIds=new Set(readBack.map(p=>String(p.id)));
+     if(readBack.length!==syncProducts.length||[...expectedIds].some(id=>!verifiedIds.has(id))){
+       throw new Error('Offline catalogue read-back verification failed');
+     }
+     syncProducts=readBack;
+     setProducts(syncProducts);
+     localStorage.setItem('da-products',JSON.stringify(syncProducts));
    }catch(storageError){
-     setNotice('Warning: offline database could not be verified. Sync cancelled for safety.');
-     setTimeout(()=>setNotice(''),5000);
-     return;
+     setNotice('Sync blocked: offline catalogue verification failed. No cloud changes were made.');
+     setTimeout(()=>setNotice(''),5000);return;
    }
-   if(syncProducts.length===0){setNotice('Nothing to sync');setTimeout(()=>setNotice(''),2500);return;}
    const oversized=syncProducts.filter(p=>new Blob([JSON.stringify(p)]).size>900000);if(oversized.length){setNotice('Sync blocked: '+oversized.length+' product image/data record(s) are too large. Compress or replace those images first.');setTimeout(()=>setNotice(''),5000);return;}
    const demoRows=demoProducts.filter(sample=>syncProducts.some(p=>String(p.id)===String(sample.id)));
    if(demoRows.length){setNotice('Sync blocked: sample/demo products detected. Remove demo rows first.');setTimeout(()=>setNotice(''),4500);return;}
