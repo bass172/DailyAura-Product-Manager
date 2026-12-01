@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dailyaura-manager-shell-v1';
+const CACHE_NAME = 'dailyaura-manager-shell-v2';
 const SHELL_URLS = ['./', './index.html', './manifest.webmanifest'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_URLS)).then(() => self.skipWaiting()));
