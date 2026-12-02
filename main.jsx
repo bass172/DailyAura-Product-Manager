@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Search, LayoutGrid, ChartNoAxesCombined, Package, Settings, Plus, ChevronRight, ChevronLeft, ArrowLeft, Pencil, Trash2, Image as ImageIcon, Upload, Download, RefreshCw, ShieldCheck, AlertTriangle, CheckCircle2, X, Save, Filter, DollarSign, Boxes, Tag, Sparkles, Menu, LockKeyhole, FileSpreadsheet, Home, CircleHelp, Eye, EyeOff } from 'lucide-react';
 import './style.css';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase.js';
@@ -46,7 +49,22 @@ function parseCsv(text){
  row.push(cell.replace(/\\r$/,'')); if(row.some(v=>v!==''))rows.push(row); return rows;
 }
 function csvEscape(value){const v=String(value??'');return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function downloadFile(filename,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function downloadFile(filename,content,type){
+ const blob=new Blob([content],{type});
+ try{
+  if(Capacitor.isNativePlatform()){
+   const data=await blobToBase64(blob);
+   const saved=await Filesystem.writeFile({path:'DailyAura/'+filename,data,directory:Directory.Documents,recursive:true});
+   await Share.share({title:filename,text:'DailyAura export: '+filename,url:saved.uri,dialogTitle:'Save or share '+filename});
+   return;
+  }
+ }catch(error){console.error('Native file export failed:',error);}
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download=filename;a.style.display='none';
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+function blobToBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(reader.error||new Error('Could not prepare export file'));reader.readAsDataURL(blob);});}
 
 const attentionReason = p => [!p.name?'Missing name':null,!p.category?'Missing category':null,!p.subcategory?'Missing subcategory':null,!(Number(p.mrp)>0)?'Missing MRP':null,!(Number(p.sale)>0)?'Missing selling price':null,!p.image?'Missing image':null].filter(Boolean);
 const publishIssues = p => attentionReason(p);
