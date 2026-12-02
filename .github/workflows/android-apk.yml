@@ -46,9 +46,31 @@ jobs:
           npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap add android
           npx cap sync android
-      - name: Build debug APK
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - name: Build debug APK (retry transient Maven rate limits)
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt of 4"
+            if ./gradlew --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting $delay seconds before retrying dependency downloads"
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle build failed after 4 attempts"
+          exit 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
