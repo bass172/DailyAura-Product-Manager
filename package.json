@@ -19,7 +19,9 @@
     "@capacitor/share": "^7.0.2",
     "jszip": "^3.10.1",
     "jspdf": "^2.5.2",
-    "jspdf-autotable": "^3.8.4"
+    "jspdf-autotable": "^3.8.4",
+    "@capacitor/app": "^7.0.1",
+    "@capacitor-community/file-opener": "^7.0.1"
   },
   "devDependencies": {
     "vite": "^6.0.5",
