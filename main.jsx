@@ -15,6 +15,7 @@ import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch } from 
 import { auth, db } from './firebase.js';
 import { offlineGetAll, offlineReplaceAll, offlinePut, offlineGet, reconcileSnapshot } from './offline-storage.js';
 import { sampleProducts } from './sample-products.js';
+import { validateFirestoreProductIds, createCompleteSyncBackup, buildPublicProduct, assertNoPrivateCostFields } from './sync-safety.js';
 
 const starterCategories = [
  {name:'Skin Care',icon:'🧴',subs:['Face Wash','Cream','Serum','Sunscreen','Toner','Face Mask','Scrub']},
@@ -224,13 +225,14 @@ function App(){
      setNotice('Sync blocked: the latest catalogue could not be saved and verified locally. No cloud changes were made.');
      setTimeout(()=>setNotice(''),5000);return;
    }
+   try{validateFirestoreProductIds(syncProducts);}catch(idError){setNotice(idError.message);setTimeout(()=>setNotice(''),5000);return;}
    const oversized=syncProducts.filter(p=>new Blob([JSON.stringify(p)]).size>900000);if(oversized.length){setNotice('Sync blocked: '+oversized.length+' product image/data record(s) are too large. Compress or replace those images first.');setTimeout(()=>setNotice(''),5000);return;}
    const demoRows=demoProducts.filter(sample=>syncProducts.some(p=>String(p.id)===String(sample.id)));
    if(demoRows.length){setNotice('Sync blocked: sample/demo products detected. Remove demo rows first.');setTimeout(()=>setNotice(''),4500);return;}
    if(!confirm('Sync '+syncProducts.length+' products from your verified local catalogue to Firebase and update the website? This replaces the cloud catalogue with your local Product Manager data.'))return;
    setManualSyncBusy(true);manualSyncBusyRef.current=true;setCloudSyncStatus('Manual sync in progress…');setCloudSyncError('');
    try{
-     const backup={id:'pre-sync-backup',type:'catalogue-backup',createdAt:new Date().toISOString(),products:syncProducts,categories:syncCategories,brands:syncBrands,subcategoryImages,brandImages,priceLists};
+     const backup=createCompleteSyncBackup({products:syncProducts,categories:syncCategories,brands:syncBrands,subcategoryImages,brandImages,priceLists});
      localStorage.setItem('da-pre-sync-backup',JSON.stringify(backup));
      await offlinePut('metadata',backup);
      const backupRead=await offlineGet('metadata','pre-sync-backup');
@@ -247,7 +249,7 @@ function App(){
        setDoc(doc(db,'managerData','catalog','config','brands'),{items:syncBrands,updatedAt:new Date().toISOString()}),
        setDoc(doc(db,'publicCatalog','items','config','categories'),{items:syncCategories,updatedAt:new Date().toISOString()})
      ]);
-     const publicProducts=syncProducts.filter(p=>automaticStatus(p)==='Published').map(p=>({id:p.id,name:p.name,brand:p.brand||'',category:p.category||'',subcategory:p.subcategory||'',mrp:Number(p.mrp||0),sale:Number(p.sale||0),size:p.size||'',image:p.image||'',variants:(p.variants||[]).map(v=>({label:v.label||'',mrp:Number(v.mrp||0),sale:Number(v.sale||0),image:v.image||'',outOfStock:!!v.outOfStock})),clearingOut:!!p.clearingOut,outOfStock:!!p.outOfStock,status:'Published'}));
+     const publicProducts=syncProducts.map(p=>buildPublicProduct(p,automaticStatus)).filter(Boolean);assertNoPrivateCostFields(publicProducts);
      const publicSnap=await getDocs(collection(db,'publicCatalog','items','products'));
      const publicIds=new Set(publicProducts.map(p=>String(p.id)));
      for(let i=0;i<publicProducts.length;i+=400){const batch=writeBatch(db);publicProducts.slice(i,i+400).forEach(p=>batch.set(doc(db,'publicCatalog','items','products',String(p.id)),p));await batch.commit();}
@@ -269,7 +271,7 @@ function App(){
      const publicExpected=[...publicProducts].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
      const publicActual=publicVerify.docs.map(d=>d.data()).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
      if(!same(privateActual,privateExpected)||!same(publicActual,publicExpected)||!same(privateCategoryVerify.data()?.items,syncCategories)||!same(privateBrandVerify.data()?.items,syncBrands)||!same(publicCategoryVerify.data()?.items,syncCategories))throw new Error('Cloud read-back verification failed. The cloud may be partially updated; local backup is preserved.');
-     if(publicActual.some(p=>'cost' in p || p.variants?.some(v=>'cost' in v)))throw new Error('Public catalogue verification detected private cost fields.');
+     assertNoPrivateCostFields(publicActual);
      const syncedAt=new Date().toISOString();setLastManualSync(syncedAt);localStorage.setItem('da-last-manual-sync',syncedAt);
      setCloudMigrationRequired(false);setCloudReady(true);setCloudSyncStatus('Manual sync successful · '+publicProducts.length+' public products');setNotice('Sync complete · website catalogue updated');
    }catch(err){setCloudSyncStatus('Manual sync failed · cloud may be partially updated');setCloudSyncError(err?.message||'Manual sync failed');setNotice('Sync failed · local backup is preserved; cloud may be partially updated');}
