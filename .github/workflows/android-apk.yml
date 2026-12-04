@@ -1,9 +1,10 @@
-name: Build Safe-Test Android APK
+name: Build DailyAura Android APK
 
 on:
   push:
     branches:
-      - offline-safe-test
+      - production-integration
+      - main
   workflow_dispatch:
 
 permissions:
@@ -13,10 +14,8 @@ jobs:
   build-android:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout safe-test branch
+      - name: Checkout production source
         uses: actions/checkout@v4
-        with:
-          ref: offline-safe-test
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
