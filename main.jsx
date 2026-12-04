@@ -230,11 +230,11 @@ function App(){
    if(!confirm('Sync '+syncProducts.length+' products from your verified local catalogue to Firebase and update the website? This replaces the cloud catalogue with your local Product Manager data.'))return;
    setManualSyncBusy(true);manualSyncBusyRef.current=true;setCloudSyncStatus('Manual sync in progress…');setCloudSyncError('');
    try{
-     const backup={id:'pre-sync-backup',type:'catalogue-backup',createdAt:new Date().toISOString(),products:syncProducts,categories:syncCategories,brands:syncBrands};
+     const backup={id:'pre-sync-backup',type:'catalogue-backup',createdAt:new Date().toISOString(),products:syncProducts,categories:syncCategories,brands:syncBrands,subcategoryImages,brandImages,priceLists};
      localStorage.setItem('da-pre-sync-backup',JSON.stringify(backup));
      await offlinePut('metadata',backup);
      const backupRead=await offlineGet('metadata','pre-sync-backup');
-     if(!backupRead||JSON.stringify(backupRead.products)!==JSON.stringify(syncProducts)||JSON.stringify(backupRead.categories)!==JSON.stringify(syncCategories)||JSON.stringify(backupRead.brands)!==JSON.stringify(syncBrands))throw new Error('Pre-sync backup contents failed verification; cloud sync cancelled.');
+     if(!backupRead||JSON.stringify(backupRead.products)!==JSON.stringify(syncProducts)||JSON.stringify(backupRead.categories)!==JSON.stringify(syncCategories)||JSON.stringify(backupRead.brands)!==JSON.stringify(syncBrands)||JSON.stringify(backupRead.subcategoryImages)!==JSON.stringify(subcategoryImages)||JSON.stringify(backupRead.brandImages)!==JSON.stringify(brandImages)||JSON.stringify(backupRead.priceLists)!==JSON.stringify(priceLists))throw new Error('Pre-sync backup contents failed verification; cloud sync cancelled.');
      localStorage.setItem('da-products',JSON.stringify(syncProducts));
      await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
      const privateSnap=await getDocs(collection(db,'managerData','catalog','products'));
