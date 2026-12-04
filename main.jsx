@@ -231,6 +231,7 @@ function App(){
    if(demoRows.length){setNotice('Sync blocked: sample/demo products detected. Remove demo rows first.');setTimeout(()=>setNotice(''),4500);return;}
    if(!confirm('Sync '+syncProducts.length+' products from your verified local catalogue to Firebase and update the website? This replaces the cloud catalogue with your local Product Manager data.'))return;
    setManualSyncBusy(true);manualSyncBusyRef.current=true;setCloudSyncStatus('Manual sync in progress…');setCloudSyncError('');
+   let cloudRollbackSnapshot=null;
    try{
      const backup=createCompleteSyncBackup({products:syncProducts,categories:syncCategories,brands:syncBrands,subcategoryImages,brandImages,priceLists});
      localStorage.setItem('da-pre-sync-backup',JSON.stringify(backup));
@@ -239,7 +240,14 @@ function App(){
      if(!backupRead||JSON.stringify(backupRead.products)!==JSON.stringify(syncProducts)||JSON.stringify(backupRead.categories)!==JSON.stringify(syncCategories)||JSON.stringify(backupRead.brands)!==JSON.stringify(syncBrands)||JSON.stringify(backupRead.subcategoryImages)!==JSON.stringify(subcategoryImages)||JSON.stringify(backupRead.brandImages)!==JSON.stringify(brandImages)||JSON.stringify(backupRead.priceLists)!==JSON.stringify(priceLists))throw new Error('Pre-sync backup contents failed verification; cloud sync cancelled.');
      localStorage.setItem('da-products',JSON.stringify(syncProducts));
      await offlineReplaceAll('products',syncProducts.map(p=>({...p,id:String(p.id)})));
-     const privateSnap=await getDocs(collection(db,'managerData','catalog','products'));
+     const [privateSnap,publicSnap,privateCategoryBefore,privateBrandBefore,publicCategoryBefore]=await Promise.all([
+       getDocs(collection(db,'managerData','catalog','products')),
+       getDocs(collection(db,'publicCatalog','items','products')),
+       getDoc(doc(db,'managerData','catalog','config','categories')),
+       getDoc(doc(db,'managerData','catalog','config','brands')),
+       getDoc(doc(db,'publicCatalog','items','config','categories'))
+     ]);
+     cloudRollbackSnapshot={privateProducts:privateSnap.docs.map(d=>({id:d.id,data:d.data()})),publicProducts:publicSnap.docs.map(d=>({id:d.id,data:d.data()})),privateCategories:privateCategoryBefore.exists()?privateCategoryBefore.data():null,privateBrands:privateBrandBefore.exists()?privateBrandBefore.data():null,publicCategories:publicCategoryBefore.exists()?publicCategoryBefore.data():null};
      const activeIds=new Set(syncProducts.map(p=>String(p.id)));
      for(let i=0;i<syncProducts.length;i+=400){const batch=writeBatch(db);syncProducts.slice(i,i+400).forEach(p=>batch.set(doc(db,'managerData','catalog','products',String(p.id)),p));await batch.commit();}
      const stalePrivate=privateSnap.docs.filter(d=>!activeIds.has(d.id));
@@ -250,7 +258,6 @@ function App(){
        setDoc(doc(db,'publicCatalog','items','config','categories'),{items:syncCategories,updatedAt:new Date().toISOString()})
      ]);
      const publicProducts=syncProducts.map(p=>buildPublicProduct(p,automaticStatus)).filter(Boolean);assertNoPrivateCostFields(publicProducts);
-     const publicSnap=await getDocs(collection(db,'publicCatalog','items','products'));
      const publicIds=new Set(publicProducts.map(p=>String(p.id)));
      for(let i=0;i<publicProducts.length;i+=400){const batch=writeBatch(db);publicProducts.slice(i,i+400).forEach(p=>batch.set(doc(db,'publicCatalog','items','products',String(p.id)),p));await batch.commit();}
      const stalePublic=publicSnap.docs.filter(d=>!publicIds.has(d.id));
@@ -274,7 +281,30 @@ function App(){
      assertNoPrivateCostFields(publicActual);
      const syncedAt=new Date().toISOString();setLastManualSync(syncedAt);localStorage.setItem('da-last-manual-sync',syncedAt);
      setCloudMigrationRequired(false);setCloudReady(true);setCloudSyncStatus('Manual sync successful · '+publicProducts.length+' public products');setNotice('Sync complete · website catalogue updated');
-   }catch(err){setCloudSyncStatus('Manual sync failed · cloud may be partially updated');setCloudSyncError(err?.message||'Manual sync failed');setNotice('Sync failed · local backup is preserved; cloud may be partially updated');}
+   }catch(err){
+     let rollbackSucceeded=false;
+     if(cloudRollbackSnapshot){
+       try{
+         const restoreCollection=async(path,previous)=>{
+           const current=await getDocs(collection(db,...path));
+           for(let i=0;i<current.docs.length;i+=400){const batch=writeBatch(db);current.docs.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit();}
+           for(let i=0;i<previous.length;i+=400){const batch=writeBatch(db);previous.slice(i,i+400).forEach(item=>batch.set(doc(db,...path,item.id),item.data));await batch.commit();}
+         };
+         await restoreCollection(['managerData','catalog','products'],cloudRollbackSnapshot.privateProducts);
+         await restoreCollection(['publicCatalog','items','products'],cloudRollbackSnapshot.publicProducts);
+         const restoreConfig=async(path,value)=>{const ref=doc(db,...path);if(value)await setDoc(ref,value);else await deleteDoc(ref);};
+         await Promise.all([
+           restoreConfig(['managerData','catalog','config','categories'],cloudRollbackSnapshot.privateCategories),
+           restoreConfig(['managerData','catalog','config','brands'],cloudRollbackSnapshot.privateBrands),
+           restoreConfig(['publicCatalog','items','config','categories'],cloudRollbackSnapshot.publicCategories)
+         ]);
+         rollbackSucceeded=true;
+       }catch(rollbackError){setCloudSyncError((err?.message||'Manual sync failed')+' · Automatic cloud rollback also failed: '+(rollbackError?.message||'unknown error'));}
+     }
+     setCloudSyncStatus(rollbackSucceeded?'Sync failed · previous cloud catalogue restored':'Manual sync failed · cloud may be partially updated');
+     if(!rollbackSucceeded)setCloudSyncError(err?.message||'Manual sync failed');
+     setNotice(rollbackSucceeded?'Sync failed · previous cloud catalogue restored; local backup is preserved':'Sync failed · local backup is preserved; cloud may be partially updated');
+   }
    finally{setManualSyncBusy(false);manualSyncBusyRef.current=false;setTimeout(()=>setNotice(''),4000);}
  };
  const handleLogin=async e=>{e.preventDefault();if(SAFE_TEST_MODE){setLoginError('Sign-in is disabled in safe test mode.');return;}setLoginBusy(true);setLoginError('');try{await signInWithEmailAndPassword(auth,loginEmail.trim(),loginPassword)}catch(err){setLoginError(err?.message||'Login failed. Check your email and password.')}finally{setLoginBusy(false)}};
