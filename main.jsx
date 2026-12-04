@@ -74,7 +74,7 @@ function blobToBase64(blob){return new Promise((resolve,reject)=>{const reader=n
 const attentionReason = p => [!p.name?'Missing name':null,!p.category?'Missing category':null,!p.subcategory?'Missing subcategory':null,!(Number(p.mrp)>0)?'Missing MRP':null,!(Number(p.sale)>0)?'Missing selling price':null,!p.image?'Missing image':null].filter(Boolean);
 const publishIssues = p => attentionReason(p);
 const automaticStatus = p => publishIssues(p).length ? 'Unpublished' : 'Published';
-const SAFE_TEST_MODE = true; // This branch never accesses production Firebase.
+const SAFE_TEST_MODE = false; // Production build: Firebase is enabled; local-first offline storage remains active.
 function App(){
  const [cloudReloadKey,setCloudReloadKey]=useState(0); const [cloudReady,setCloudReady]=useState(false); const [cloudLoading,setCloudLoading]=useState(false); const [cloudMigrationRequired,setCloudMigrationRequired]=useState(false); const [cloudSyncStatus,setCloudSyncStatus]=useState('Checking cloud…'); const [cloudSyncError,setCloudSyncError]=useState(''); const [cloudMigrating,setCloudMigrating]=useState(false);
  const [authUser,setAuthUser]=useState(null); const [authLoading,setAuthLoading]=useState(true); const [loginEmail,setLoginEmail]=useState(''); const [loginPassword,setLoginPassword]=useState(''); const [loginError,setLoginError]=useState(''); const [loginBusy,setLoginBusy]=useState(false);
