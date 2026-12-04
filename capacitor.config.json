@@ -1,6 +1,6 @@
 {
-  "appId": "com.dailyaura.safetest",
-  "appName": "DailyAura Safe Test",
+  "appId": "com.dailyaura.productmanager",
+  "appName": "DailyAura Product Manager",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"
